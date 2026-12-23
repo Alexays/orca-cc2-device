@@ -1,0 +1,1179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Centauri Carbon 2</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --ground: #e8ebed; --panel: #f8f9fa; --ink: #1a2025; --soft: #56616a; --line: #cfd6da;
+  --well: #dde2e5; --bad: #ab2417; --bad-ground: #f8e3df; --good: #23714a; --focus: #1769aa;
+  --filament: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #1b2024; --panel: #252b30; --ink: #e9edef; --soft: #a0abb3; --line: #3b444b;
+    --well: #333b41; --bad: #ff9b8c; --bad-ground: #47292a; --good: #7fd0a3; --focus: #7cbcf0;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0; background: var(--ground); color: var(--ink);
+  font: 14px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", Cantarell, Ubuntu, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+h1, h2, h3, p, ul, fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+h1 { font-size: 15px; font-weight: 650; }
+h2 { font-size: 14px; font-weight: 650; }
+ul { list-style: none; }
+button, input, select { font: inherit; color: inherit; }
+select { font-weight: 650; min-height: 32px; border: 1px solid var(--line); border-radius: 7px; background: var(--panel); padding: 0 8px; }
+svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.soft { color: var(--soft); }
+.row { display: flex; align-items: center; gap: 10px; }
+.push { margin-left: auto; }
+.clip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 32px; padding: 0 13px;
+  border: 1px solid var(--line); border-radius: 7px; background: var(--panel); cursor: pointer; white-space: nowrap;
+}
+button:hover { border-color: var(--soft); }
+button.main { background: var(--ink); border-color: var(--ink); color: var(--panel); font-weight: 600; }
+button.danger { color: var(--bad); }
+button.danger.main { background: var(--bad); border-color: var(--bad); color: var(--panel); }
+button.quiet { border-color: transparent; background: none; padding: 0 8px; }
+button.quiet:hover { background: var(--well); }
+button:disabled, fieldset:disabled button { cursor: default; opacity: .45; border-color: var(--line); }
+button[aria-busy=true] { pointer-events: none; color: transparent !important; position: relative; }
+button[aria-busy=true]::after {
+  content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid var(--soft); border-top-color: transparent; animation: turn .8s linear infinite;
+}
+.choice[aria-busy=true] { opacity: .5; pointer-events: none; }
+input[aria-busy=true], [aria-busy=true] > input { opacity: .5; pointer-events: none; animation: wait 1s ease-in-out infinite alternate; }
+@keyframes turn { to { transform: rotate(1turn); } }
+@keyframes wait { to { opacity: .25; } }
+
+.switch { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; min-height: 32px; }
+.switch input {
+  appearance: none; margin: 0; width: 32px; height: 19px; border-radius: 10px; background: var(--soft); cursor: pointer;
+  position: relative; transition: background .15s; flex: none;
+}
+.switch input::before {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 13px; height: 13px; border-radius: 50%;
+  background: var(--panel); transition: transform .15s;
+}
+.switch input:checked { background: var(--ink); }
+.switch input:checked::before { transform: translateX(13px); }
+.switch input:disabled { opacity: .4; cursor: default; }
+
+.choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 3px; border-radius: 8px; background: var(--well); }
+.choice label { position: relative; text-align: center; border-radius: 6px; padding: 5px 4px; cursor: pointer; }
+.choice input { position: absolute; inset: 0; opacity: 0; margin: 0; width: 100%; height: 100%; cursor: pointer; }
+.choice label:has(:checked) { background: var(--panel); font-weight: 600; box-shadow: 0 0 0 1px var(--line); }
+.choice label:has(:focus-visible) { outline: 2px solid var(--focus); }
+.choice label:has(:disabled) { opacity: .5; }
+
+header { display: flex; align-items: center; gap: 8px 18px; flex-wrap: wrap; padding: 10px 20px; }
+#state { display: inline-flex; align-items: center; gap: 7px; color: var(--soft); }
+#state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--soft); }
+#state[data-tone=good]::before { background: var(--good); }
+#state[data-tone=bad]::before { background: var(--bad); }
+#banner { margin: 0 20px 14px; padding: 11px 14px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); }
+#banner[data-tone=bad] { background: var(--bad-ground); border-color: transparent; }
+#banner p { max-width: 75ch; }
+
+#gate { max-width: 46ch; margin: 14vh auto 0; padding: 0 20px; display: grid; gap: 14px; justify-items: start; }
+#gate h2 { font-size: 24px; line-height: 1.2; letter-spacing: -.01em; }
+
+main { display: grid; gap: 16px; padding: 0 20px 28px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.stack { display: grid; gap: 16px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.panel { background: var(--panel); border-radius: 11px; }
+.panel > section, .panel > details, .panel > fieldset { padding: 15px 16px; }
+.panel > * + * { border-top: 1px solid var(--line); }
+.title { display: flex; align-items: center; min-height: 20px; margin-bottom: 11px; }
+@media (min-width: 720px) and (max-width: 1099px) {
+  #side { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+}
+@media (min-width: 1100px) {
+  main { grid-template-columns: minmax(0, 1fr) 350px; grid-template-rows: auto 1fr; }
+  #side { grid-area: 1 / 2 / span 2; }
+}
+@media (min-width: 1500px) {
+  main { grid-template-columns: minmax(0, 1fr) 716px; }
+  #stage { grid-row: span 2; }
+  #side { grid-template-columns: 350px 350px; align-items: start; grid-area: 1 / 2; }
+  #library { grid-area: 2 / 2; }
+}
+
+#stage { overflow: hidden; }
+#stage > * + * { border-top: 0; }
+#camera { position: relative; background: #0d1012; aspect-ratio: 16 / 9; max-height: 60vh; width: 100%; color: #c6ced3; }
+#video { position: absolute; inset: 0; }
+#camera-note { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 10px; text-align: center; padding: 20px; }
+#camera-note button { background: none; border-color: #59646b; }
+
+#print { padding: 18px 20px 20px; }
+#print .now { display: flex; gap: 20px; align-items: center; }
+#print .now > div:nth-child(2) { flex: 1; min-width: 0; }
+#percent { font-size: 50px; font-weight: 600; line-height: 1; letter-spacing: -.035em; }
+#percent small { font-size: 22px; font-weight: 500; letter-spacing: 0; margin-left: 2px; color: var(--soft); }
+#file { font-size: 17px; line-height: 1.3; }
+#left { font-weight: 600; }
+.bar { height: 14px; border-radius: 7px; background: var(--well); overflow: hidden; margin-top: 15px; box-shadow: inset 0 0 0 1px var(--line); }
+.bar > div {
+  height: 100%; width: 100%; background: var(--filament); border-radius: 7px; transform-origin: left;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 35%, transparent); transition: width .4s;
+}
+#job { padding: 15px 20px; }
+#job .bar { height: 6px; margin-top: 10px; box-shadow: none; }
+#job .bar > div { background: var(--ink); box-shadow: none; }
+
+.slots { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.slot { display: grid; justify-items: center; gap: 1px; text-align: center; }
+.slot button { margin-top: 7px; width: 100%; min-height: 28px; padding: 0 4px; }
+.slot .clip, .pick .clip { max-width: 100%; }
+/* A spool seen from the side: filament ring, hub, axle hole. */
+.spool {
+  width: 52px; height: 52px; border-radius: 50%; margin-bottom: 6px; display: grid; place-items: center; font-weight: 650;
+  background: radial-gradient(circle, var(--panel) 0 12.5px, color-mix(in srgb, var(--ink) 30%, transparent) 13px 14px, var(--c) 14.5px);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent);
+}
+.spool.empty { background: none; box-shadow: none; border: 1.5px dashed var(--soft); }
+.spool.active { outline: 2px solid var(--ink); outline-offset: 3px; }
+.dot { width: 14px; height: 14px; border-radius: 50%; background: var(--c, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 50%, transparent); flex: none; }
+
+.temp { display: grid; grid-template-columns: 1fr auto 104px; align-items: center; gap: 12px; min-height: 38px; }
+.temp b { font-size: 19px; font-weight: 600; letter-spacing: -.01em; }
+.field { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--line); border-radius: 7px; padding: 0 9px; background: var(--ground); height: 32px; }
+.field:focus-within { outline: 2px solid var(--focus); outline-offset: 1px; }
+.field input { width: 100%; border: 0; background: none; outline: 0; text-align: right; padding: 0; appearance: textfield; }
+.field input::-webkit-inner-spin-button { display: none; }
+.field:has(:disabled) { opacity: .5; }
+.fan { display: grid; grid-template-columns: 44px 1fr 48px; gap: 12px; align-items: center; min-height: 32px; }
+.fan output { text-align: right; white-space: nowrap; }
+input[type=range] { accent-color: var(--ink); width: 100%; margin: 0; }
+
+summary { cursor: pointer; font-weight: 650; display: flex; align-items: center; gap: 8px; list-style: none; border-radius: 4px; }
+summary::-webkit-details-marker { display: none; }
+summary svg { transition: transform .15s; }
+details[open] summary svg { transform: rotate(90deg); }
+#motion-body { display: grid; gap: 12px; margin-top: 12px; }
+.jog { display: grid; grid-template-columns: repeat(3, 44px) 1fr 100px; gap: 6px; }
+.jog button { min-height: 40px; padding: 0; }
+
+.list li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 14px; align-items: center; padding: 9px 0; }
+.list li + li { border-top: 1px solid var(--line); }
+.dots { display: flex; gap: 4px; }
+.tabs { display: flex; gap: 4px; margin: -4px 0 6px -9px; }
+.tabs button[aria-pressed=true] { background: var(--well); font-weight: 650; }
+
+dialog {
+  border: 0; border-radius: 13px; padding: 0; width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px);
+  background: var(--panel); color: var(--ink); box-shadow: 0 18px 60px rgb(0 0 0 / .35);
+}
+dialog::backdrop { background: rgb(8 12 15 / .55); }
+dialog form, #stop-ask > div { padding: 20px 22px; display: grid; gap: 18px; grid-template-columns: minmax(0, 1fr); }
+dialog h2 { font-size: 18px; line-height: 1.3; overflow-wrap: anywhere; }
+#sheet-title { outline: none; }
+.why { background: var(--well); border-radius: 8px; padding: 9px 12px; }
+.warn { color: var(--bad); }
+.need { display: grid; gap: 8px; }
+.need + .need { margin-top: 14px; }
+.picks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.pick { position: relative; display: grid; justify-items: center; padding: 10px 6px 8px; border: 1px solid var(--line); border-radius: 9px; cursor: pointer; text-align: center; }
+.pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; margin: 0; cursor: pointer; }
+.pick .spool { width: 40px; height: 40px; }
+.pick:has(:checked) { border-color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink); }
+.pick:has(:focus-visible) { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pick:has(:disabled) { opacity: .45; cursor: default; }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; align-items: center; }
+.setting .choice { width: 230px; }
+
+#notices { position: fixed; right: 20px; bottom: 20px; display: grid; gap: 8px; width: min(420px, calc(100vw - 40px)); z-index: 2; }
+#notices li { display: flex; align-items: center; gap: 12px; padding: 10px 8px 10px 14px; border-radius: 9px; background: var(--ink); color: var(--panel); box-shadow: 0 6px 24px rgb(0 0 0 / .25); overflow-wrap: anywhere; }
+#notices li.bad { background: var(--bad-ground); color: var(--ink); }
+#notices button { color: inherit; }
+#notices button:hover { background: rgb(128 128 128 / .25); }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="name" class="clip">Centauri Carbon 2</h1>
+  <select id="printers" aria-label="Printer" hidden></select>
+  <span id="state" role="status">Connecting</span>
+  <label class="switch push" id="light-box">Light <input type="checkbox" role="switch" id="light"></label>
+  <label class="switch" id="camera-box">Camera <input type="checkbox" role="switch" id="camera-on"></label>
+  <button class="quiet" id="signout">Sign out</button>
+</header>
+<div id="banner" class="row" hidden><p></p><button class="push" hidden></button></div>
+
+<section id="gate" hidden>
+  <h2>Sign in to reach your printer</h2>
+  <p>This page controls the Centauri Carbon 2 bound to your Elegoo account. Sign-in opens in your browser.</p>
+  <button class="main" id="signin">Sign in to Elegoo</button>
+  <p class="soft" id="signin-note" hidden>Finish signing in in your browser, this page follows by itself. If no browser opened, go to <span id="signin-url"></span></p>
+</section>
+
+<main hidden>
+    <div class="panel" id="stage">
+      <div id="camera" hidden><div id="video"></div><div id="camera-note"><span></span><button hidden>Try again</button></div></div>
+      <div id="job" hidden>
+        <div class="row">
+          <div class="clip"><h2 class="clip" id="job-name"></h2><p id="job-note" style="white-space:normal"></p></div>
+          <button class="push" id="job-drop">Dismiss</button><button class="main" id="job-go"></button>
+        </div>
+        <div class="bar" role="progressbar" aria-label="File transfer"><div></div></div>
+      </div>
+      <section id="print" aria-label="Current print">
+        <div class="now">
+          <div id="percent"></div>
+          <div><h2 id="file" class="clip"></h2><p id="step" class="soft"></p></div>
+          <fieldset class="row" id="print-actions">
+            <button id="pause"><svg viewBox="0 0 16 16"><path d="M5.5 3v10M10.5 3v10"/></svg>Pause</button>
+            <button id="resume" class="main"><svg viewBox="0 0 16 16"><path d="M5 3l8 5-8 5z"/></svg>Resume</button>
+            <button id="stop" class="danger"><svg viewBox="0 0 16 16"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>Stop</button>
+          </fieldset>
+        </div>
+        <div id="progress"><div class="bar" role="progressbar" aria-label="Print progress"><div></div></div>
+          <div class="row" style="margin-top:9px"><span id="left"></span><span id="ends" class="soft"></span><span id="layer" class="push"></span></div></div>
+      </section>
+    </div>
+
+  <div class="stack" id="side">
+    <div class="panel">
+      <section aria-label="Filament">
+        <div class="title"><h2>Filament</h2></div>
+        <div class="slots" id="slots"></div>
+        <p class="soft" id="slots-note"></p>
+      </section>
+      <fieldset id="temps">
+        <div class="title"><h2>Temperature</h2><span class="soft push">Target</span></div>
+        <div class="temp"><span>Nozzle</span><b id="nozzle"></b><label class="field"><input id="nozzle-target" type="number" min="0" max="350" aria-label="Nozzle target in degrees Celsius"><span class="soft">°C</span></label></div>
+        <div class="temp"><span>Bed</span><b id="bed"></b><label class="field"><input id="bed-target" type="number" min="0" max="110" aria-label="Bed target in degrees Celsius"><span class="soft">°C</span></label></div>
+        <div class="temp"><span>Chamber</span><b id="chamber"></b><span class="soft" style="text-align:right">Not heated</span></div>
+      </fieldset>
+    </div>
+    <div class="panel">
+      <fieldset id="speeds">
+        <div class="title"><h2>Print speed</h2></div>
+        <div class="choice" id="speed" role="radiogroup" aria-label="Print speed">
+          <label><input type="radio" name="speed" value="0">Silent</label><label><input type="radio" name="speed" value="1">Balanced</label>
+          <label><input type="radio" name="speed" value="2">Sport</label><label><input type="radio" name="speed" value="3">Ludicrous</label>
+        </div>
+      </fieldset>
+      <fieldset id="fans">
+        <div class="title"><h2>Fans</h2></div>
+        <label class="fan">Part <input type="range" max="100" step="5" data-fan="fan"><output></output></label>
+        <label class="fan">Side <input type="range" max="100" step="5" data-fan="aux_fan"><output></output></label>
+        <label class="fan">Case <input type="range" max="100" step="5" data-fan="box_fan"><output></output></label>
+      </fieldset>
+      <details>
+        <summary><svg viewBox="0 0 16 16"><path d="M6 3.5L10.5 8 6 12.5"/></svg>Motion<span class="soft push" id="position" style="font-weight:400;white-space:pre"></span></summary>
+        <fieldset id="motion-body">
+          <p class="soft" id="motion-note"></p>
+          <div class="row"><button data-home="xyz">Home all</button><button data-home="xy">Home X Y</button><button data-home="z">Home Z</button></div>
+          <div class="choice" role="radiogroup" aria-label="Distance per step">
+            <label><input type="radio" name="step" value="0.1">0.1 mm</label><label><input type="radio" name="step" value="1">1 mm</label>
+            <label><input type="radio" name="step" value="10" checked>10 mm</label><label><input type="radio" name="step" value="50">50 mm</label>
+          </div>
+          <div class="jog">
+            <button data-axis="y" data-sign="1" style="grid-area:1/2" aria-label="Move the nozzle back, Y plus">Y+</button>
+            <button data-axis="x" data-sign="-1" style="grid-area:2/1" aria-label="Move the nozzle left, X minus">X-</button>
+            <button data-axis="x" data-sign="1" style="grid-area:2/3" aria-label="Move the nozzle right, X plus">X+</button>
+            <button data-axis="y" data-sign="-1" style="grid-area:3/2" aria-label="Move the nozzle forward, Y minus">Y-</button>
+            <button data-axis="z" data-sign="-1" style="grid-area:1/5">Bed up</button>
+            <button data-axis="z" data-sign="1" style="grid-area:3/5">Bed down</button>
+          </div>
+        </fieldset>
+      </details>
+    </div>
+  </div>
+
+    <div class="panel" id="library"><section aria-label="Files and history">
+      <div class="tabs">
+        <button class="quiet" data-list="files" aria-pressed="true">Files on the printer</button>
+        <button class="quiet" data-list="history" aria-pressed="false">History</button>
+        <button class="quiet push" id="reload" aria-label="Refresh the list"><svg viewBox="0 0 16 16"><path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/></svg></button>
+      </div>
+      <ul class="list" id="items"></ul>
+      <p class="soft" id="items-note" role="status"></p>
+      <button id="more" hidden>Show more</button>
+    </section></div>
+</main>
+
+<dialog id="stop-ask" aria-labelledby="stop-title"><div>
+  <h2 id="stop-title">Stop this print?</h2>
+  <p>The printer cannot continue it afterwards. To check something, pause instead.</p>
+  <div class="row"><button class="push" id="stop-no" autofocus>Keep printing</button><button class="danger main" id="stop-yes">Stop the print</button></div>
+</div></dialog>
+
+<dialog id="sheet" aria-labelledby="sheet-title"><form method="dialog">
+  <div><h2 id="sheet-title" tabindex="-1" autofocus></h2><p class="soft" id="sheet-meta"></p></div>
+  <p class="why" id="sheet-why" role="status"></p>
+  <div id="needs"></div>
+  <div class="setting"><span>Plate side<br><span class="soft" id="sliced-for"></span></span>
+    <div class="choice" role="radiogroup" aria-label="Plate side"><label><input type="radio" name="plate" value="A">A, textured</label><label><input type="radio" name="plate" value="B">B, smooth</label></div></div>
+  <label class="setting switch"><span>Level the bed first<br><span class="soft">Useful after moving the printer, changing the nozzle or a bad first layer.</span></span><input type="checkbox" role="switch" id="level"></label>
+  <label class="setting switch"><span>Record a timelapse</span><input type="checkbox" role="switch" id="timelapse"></label>
+  <div class="row"><button class="push" value="cancel" formnovalidate>Not now</button><button class="main" type="button" id="go">Start print</button></div>
+</form></dialog>
+
+<ul id="notices" aria-live="assertive"></ul>
+
+<script>
+"use strict";
+const RTM_SDK = ["https://cdn.jsdelivr.net/npm/agora-rtm@2.3.0/agora-rtm.js",
+  "sha384-nEBEVgyI2NqZovBo9hYEVNyLzraxk3s+sBckZTrRBrQmzrOlRjbPxWAB/xT9U54s"];
+const RTC_SDK = ["https://cdn.jsdelivr.net/npm/agora-rtc-sdk-ng@4.22.0/AgoraRTC_N-production.js",
+  "sha384-SnlzD5kVi6mj+Ynn1eiYHVK+0Z6jVXQcdQ9TBn5JrrflGJTXn3aVUunPsXBLW2p7"];
+const POLL = 15e3, JOB_MAX_AGE = 600, MEMORY = "cc2.job";
+const IDLE = 1, PRINTING = 2, RECEIVING = 11;
+
+const STATUS = ["Starting up", "Ready", "Printing", "Changing filament", "Changing filament", "Leveling the bed",
+  "Calibrating the heaters", "Testing resonance", "Self check", "Updating", "Homing", "Receiving a file",
+  "Making the timelapse", "Moving filament", "Emergency stop", "Recovering from a power loss"];
+const STEP = {
+  1045: "Heating the nozzle", 1096: "Heating the nozzle", 1405: "Heating the bed", 1906: "Heating the bed",
+  1081: "Downloading", 1082: "Downloading", 1086: "Downloading", 2801: "Homing", 2802: "Homing",
+  2901: "Leveling the bed", 2902: "Leveling the bed", 2401: "Resuming", 2402: "Resuming", 2501: "Pausing",
+  2502: "Paused", 2505: "Paused", 2503: "Stopping", 2504: "Stopped", 2077: "Finished",
+};
+const ERRORS = {
+  109: "The filament ran out. Load a spool, then resume.", 1000: "The printer refused access. Reload this page.",
+  1009: "The printer is busy. Wait until it is ready, then try again.", 1010: "The printer is not printing.",
+  1021: "The file is no longer on the printer. Send it again from Orca.",
+  1026: "The printer has no bed leveling data. Turn on \"Level the bed first\" and start again.",
+  "-11033": "The printer is offline.", closed: "The link to the printer closed.",
+  timeout: "The printer did not answer. Check it on the camera before trying again.",
+};
+
+const $ = id => document.getElementById(id);
+const wait = ms => new Promise(done => setTimeout(done, ms));
+
+let ui = null;            // state sent by the plugin
+let events = null;
+let link = "connecting";  // connecting, online, offline, taken, replaced, signedout, error
+let linkError = "";
+let rtm = null, creds = null, attempt = 0;
+let connectedTo;          // printer of the link: "" until the plugin has read the list, null when signed out
+let printer = {};         // merged printer status
+let poll = 0;
+let flow = null;          // what this page does with ui.job: {id, stage, progress, reason, onDownload}
+let starting = "";
+let sheet = null;         // {name, filaments, job, picks}
+
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key in el) el[key] = value; else el.setAttribute(key, value);
+  }
+  el.append(...children);
+  return el;
+}
+
+function say(text, bad) {
+  const item = h("li", { className: bad ? "bad" : "" }, h("span", {}, text));
+  item.append(h("button", { className: "quiet push", onclick: () => item.remove() }, "Close"));
+  $("notices").append(item);
+  while ($("notices").children.length > 3) $("notices").firstChild.remove();
+  if (!bad) setTimeout(() => item.remove(), 8e3);
+}
+
+/* error.code: positive from the printer, negative from the Agora SDK, a word from this page. */
+const explain = error => ERRORS[error.code] ?? (error.code > 0 ? `Printer error ${error.code}.`
+  : error.code ? `The message to the printer failed (${error.code}).` : error.message);
+
+async function post(path, body) {
+  const answer = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body ?? {}) });
+  if (!answer.ok) throw new Error((await answer.json().catch(() => ({}))).error ?? `The plugin refused the request (${answer.status}).`);
+}
+
+const scripts = {};
+function script([src, integrity]) {
+  return scripts[src] ??= new Promise((done, fail) => {
+    const el = h("script", { src, integrity, crossOrigin: "anonymous", onload: done });
+    el.onerror = () => { delete scripts[src]; el.remove(); fail(new Error("Could not load the Agora library from cdn.jsdelivr.net. Check the internet connection.")); };
+    document.head.append(el);
+  });
+}
+
+/* ---------- printer link ---------- */
+
+let seq = Date.now() % 1e9;
+const waiting = new Map();
+
+function settle(id, error, result) {
+  const entry = waiting.get(id);
+  if (!entry) return;
+  waiting.delete(id);
+  clearTimeout(entry.timer);
+  error ? entry.fail(error) : entry.done(result);
+}
+
+function call(method, params = {}, limit = 10e3) {
+  return new Promise((done, fail) => {
+    if (!rtm) return fail({ code: "closed" });
+    const id = ++seq;
+    waiting.set(id, { method, done, fail, timer: setTimeout(() => settle(id, { code: "timeout" }), limit) });
+    rtm.publish(`${creds.userId}${creds.sn}`, JSON.stringify({ id, method, params }), { channelType: "USER", customType: "PlainText" })
+      .catch(error => {
+        settle(id, { code: error.code ?? -1, message: error.message ?? error.reason });
+        if (error.code === -11033) setLink("offline");
+      });
+  });
+}
+
+function merge(into, from) {
+  for (const [key, value] of Object.entries(from)) {
+    if (key === "__proto__" || key === "meta_data") continue;
+    // exception_code lists what is wrong at this moment: merging would keep solved problems.
+    if (value && typeof value === "object" && !Array.isArray(value) && key !== "exception_code") {
+      if (!into[key] || typeof into[key] !== "object") into[key] = {};
+      merge(into[key], value);
+    } else into[key] = value;
+  }
+}
+
+function onMessage(event) {
+  if (event.publisher !== `${creds.userId}${creds.sn}`) return;
+  let message;
+  try {
+    message = JSON.parse(typeof event.message === "string" ? event.message : new TextDecoder().decode(event.message));
+  } catch { return; }  // a reply over the RTM size limit is cut off; its call times out
+  const result = message.result ?? {};
+  if (message.method === 6006) return flow?.onDownload?.(result);
+  if (message.method === 6000 || message.method === 6008) {
+    const before = printer.machine_status?.status;
+    merge(printer, result);
+    const now = printer.machine_status?.status;
+    if (before !== now && [3, 4, 13].includes(before)) readSlots().catch(() => {});
+    setLink("online");
+    render();
+  } else if (waiting.get(message.id)?.method === message.method) {
+    settle(message.id, result.error_code ? { code: result.error_code } : null, result);
+  }
+}
+
+async function readStatus() {
+  try {
+    const { error_code, ...status } = await call(1002);
+    printer = { canvas_info: printer.canvas_info, ...status };
+    setLink("online");
+  } catch (error) {
+    if (error.code === "timeout") setLink("offline");
+    else if (error.code < 0 && error.code !== -11033) lost(`${error.code} ${error.message ?? ""}`);
+    throw error;
+  } finally { render(); }
+}
+
+async function readSlots() {
+  printer.canvas_info = (await call(2005)).canvas_info ?? {};
+  render();
+}
+
+function setLink(state, why = "") {
+  const was = link;
+  link = state;
+  linkError = why;
+  if (state === was) return;
+  camera();
+  render();
+  if (state === "online") runJob();
+}
+
+async function unlink() {
+  attempt++;
+  const old = rtm;
+  rtm = null;
+  for (const id of [...waiting.keys()]) settle(id, { code: "closed" });
+  flow?.onDownload?.({ closed: true });
+  if (old) await Promise.race([old.logout().catch(() => {}), wait(2e3)]);
+}
+
+async function connect() {
+  setLink("connecting");
+  const closed = unlink(), mine = attempt;
+  await closed;
+  if (mine !== attempt) return;
+  try {
+    const answer = await fetch("/ui/link");
+    if (answer.status === 401) return mine === attempt && setLink("signedout");
+    if (!answer.ok) throw new Error((await answer.json()).error);
+    const next = await answer.json();
+    await script(RTM_SDK);
+    if (mine !== attempt) return;
+    creds = next;
+    const client = rtm = new AgoraRTM.RTM(creds.appId, String(creds.rtmUserId), { logLevel: "none" });
+    client.addEventListener("message", event => client === rtm && onMessage(event));
+    client.addEventListener("tokenPrivilegeWillExpire", () => client === rtm && connect());
+    await client.login({ token: creds.rtmToken });
+    await client.subscribe(String(creds.userId), { withMessage: true, withPresence: true });
+    if (mine !== attempt) return;
+    client.addEventListener("linkState", event => {
+      if (client !== rtm) return;
+      if (event.currentState === "FAILED") lost(`${event.reason} ${event.reasonCode}`);
+      else if (event.currentState === "CONNECTED") readStatus().catch(() => {});
+      else if (event.currentState !== "CONNECTING") setLink("error", "The internet connection dropped.");
+    });
+    await readStatus();
+    await readSlots();
+  } catch (error) {
+    if (mine !== attempt) return;
+    if (link === "connecting") lost(`${error.code ?? ""} ${error.message ?? error.reason ?? "The connection failed."}`);
+    else render();
+  }
+}
+
+function lost(reason) {
+  unlink();
+  if (/-10027|same.uid/i.test(reason)) setLink("taken");
+  else setLink("error", reason.trim());
+}
+
+function tick() {
+  if (link === "error") connect();
+  else if (link === "online" || link === "offline") readStatus().then(() => printer.canvas_info ?? readSlots()).catch(() => {});
+}
+
+function pace() {
+  const wanted = ["online", "offline", "error"].includes(link) && (!document.hidden || printer.machine_status?.status === PRINTING);
+  if (wanted && !poll) poll = setInterval(tick, POLL);
+  if (!wanted && poll) { clearInterval(poll); poll = 0; }
+}
+
+function listen() {
+  events = new EventSource("/ui/events");
+  events.addEventListener("state", event => {
+    ui = JSON.parse(event.data);
+    ui.silent = false;
+    if (flow && flow.id !== ui.job?.id) flow = null;
+    const target = ui.account.signedIn ? ui.sn : null;
+    if (target !== connectedTo) {
+      connectedTo = target;
+      printer = {};
+      flow = null;
+      if (target === null) { unlink(); setLink("signedout"); } else connect();
+      if (target) loadItems();
+    }
+    camera();
+    render();
+    runJob();
+  });
+  events.addEventListener("replaced", () => {
+    // Closed here because EventSource would reconnect by itself and replace the newer page in turn.
+    events.close();
+    // The newer page has the job: a Dismiss from here would take it away.
+    ui.job = null;
+    connectedTo = undefined;
+    unlink();
+    setLink("replaced");
+  });
+  events.onerror = () => { if (ui) ui.silent = true; render(); };
+}
+
+/* ---------- camera ---------- */
+
+let rtc = null, cameraNote = "", cameraQueue = Promise.resolve();
+
+function camera() {
+  cameraQueue = cameraQueue.then(async () => {
+    const wanted = ui?.prefs.camera && link === "online" && !document.hidden;
+    if (wanted && !rtc) {
+      const client = rtc = { };
+      cameraNote = "Connecting to the camera";
+      render();
+      try {
+        await script(RTC_SDK);
+        AgoraRTC.setLogLevel(4);
+        client.rtc = AgoraRTC.createClient({ mode: "live", codec: "vp8" });
+        const seen = new Set();
+        client.rtc.on("user-published", async (user, type) => {
+          if (type !== "video" || seen.has(user.uid)) return;
+          seen.add(user.uid);
+          try {
+            await client.rtc.subscribe(user, type);
+            user.videoTrack.play($("video"), { fit: "contain" });
+            clearTimeout(client.timer);
+            cameraNote = "";
+          } catch { cameraNote = "The camera picture could not be shown."; }
+          render();
+        });
+        client.rtc.on("user-unpublished", (user, type) => {
+          if (type !== "video") return;
+          seen.delete(user.uid);
+          cameraNote = "The printer stopped sending the picture.";
+          render();
+        });
+        client.rtc.on("token-privilege-did-expire", () => connect());
+        client.timer = setTimeout(() => { cameraNote = "The camera sends no picture."; render(); }, 20e3);
+        await client.rtc.join(creds.appId, creds.sn, creds.rtcToken, creds.rtcUserId);
+        await client.rtc.setClientRole("host");
+      } catch (error) {
+        clearTimeout(client.timer);
+        cameraNote = `The camera did not connect. ${error.message ?? ""}`;
+      }
+      render();
+    } else if (!wanted && rtc) {
+      const old = rtc;
+      rtc = null;
+      clearTimeout(old.timer);
+      old.rtc?.removeAllListeners();
+      await old.rtc?.leave().catch(() => {});
+      $("video").replaceChildren();
+    }
+  });
+}
+
+/* ---------- filament ---------- */
+
+function hex(color) {
+  return /^(?:#|0x)?([0-9a-f]{6})/i.exec(color ?? "")?.[1].toLowerCase();
+}
+
+function distance(a, b) {
+  if (!a || !b) return Infinity;
+  return Math.hypot(...[0, 2, 4].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+}
+
+function trays() {
+  const list = [];
+  for (const canvas of printer.canvas_info?.canvas_list ?? []) {
+    for (const tray of canvas.tray_list ?? []) {
+      list.push({ canvas_id: canvas.canvas_id, tray_id: tray.tray_id, number: list.length + 1, color: hex(tray.filament_color),
+        type: tray.filament_type ?? "", label: tray.filament_name || tray.filament_type || "Unknown", empty: !tray.status,
+        active: tray.status === 2 });
+    }
+  }
+  return list;
+}
+
+const sameType = (a, b) => (a ?? "").trim().toUpperCase() === (b ?? "").trim().toUpperCase();
+
+/* One entry per filament: the slot of the same type nearest in color, and why it is not clear enough to start alone. */
+function match(filaments) {
+  const loaded = trays().filter(tray => !tray.empty), taken = new Set();
+  return filaments.map(filament => {
+    const near = loaded.filter(tray => sameType(tray.type, filament.type))
+      .map(tray => ({ tray, d: distance(tray.color, hex(filament.color)) })).sort((a, b) => a.d - b.d);
+    if (!near.length) return { why: `No slot holds ${filament.type || "this filament"}.` };
+    const [best] = near, d = best.d;
+    const rival = near.find(other => other.tray.color !== best.tray.color);
+    const own = near.find(other => other.tray.color === best.tray.color && !taken.has(other.tray));
+    const tray = (own ?? near.find(other => !taken.has(other.tray)))?.tray;
+    taken.add(tray);
+    if (!own) return { tray, why: `Slot ${best.tray.number} is the closest match for two filaments.` };
+    if (!(d <= 90)) return { tray, why: `No slot has the color of the ${filament.type} filament.` };
+    if (rival && rival.d - d < 25) return { tray, why: `Slots ${tray.number} and ${rival.tray.number} have similar colors.` };
+    return { tray };
+  });
+}
+
+/* ---------- jobs and starts ---------- */
+
+async function download(job, mine) {
+  const taskID = creds.sn;
+  await call(1058, { taskID }).catch(error => { if (error.code === "closed" || error.code === -11033) throw error; });
+  // The printer needs a moment to forget the old task.
+  await wait(1e3);
+  // The printer downloads one file at a time: this one must not push out a newer job's.
+  if (flow !== mine) throw { code: "closed" };
+  await call(1057, { filename: job.name, url: job.url, md5: job.md5, taskID }, 15e3);
+  await new Promise((done, fail) => {
+    let timer;
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => end({ message: "The printer stopped downloading the file." }), 60e3);
+    };
+    const end = error => { clearTimeout(timer); mine.onDownload = null; error ? fail(error) : done(); };
+    mine.onDownload = event => {
+      if (event.closed) return end({ code: "closed" });
+      if (event.taskID && event.taskID !== taskID) return;
+      if (event.status === 1 || event.progress >= 100) return end();
+      if (event.status > 1) return end({ message: "The printer could not download the file." });
+      if (event.progress !== mine.progress) alive();
+      mine.progress = event.progress;
+      render();
+    };
+    alive();
+  });
+}
+
+async function runJob() {
+  const job = ui?.job;
+  if (job?.phase !== "ready" || link !== "online" || flow) return;
+  const mine = flow = { id: job.id, stage: "sending", progress: 0 };
+  // The plugin keeps the hold: a reload or another page must not start what the user was asked about.
+  const hold = reason => {
+    Object.assign(mine, { stage: "stored", reason });
+    post("/ui/job/hold", { id: job.id }).catch(error => say(`The hold on ${job.name} was not saved. ${error.message}`, true));
+  };
+  render();
+  try {
+    // A reloaded page does not download the file again.
+    const stored = `${job.id} ${creds.sn}`;
+    if (localStorage.getItem(MEMORY) !== stored) {
+      await download(job, mine);
+      localStorage.setItem(MEMORY, stored);
+      loadItems();
+    }
+    if (flow !== mine) return;
+    if (!job.print) {
+      await post("/ui/job/done", { id: job.id });
+      return say(`${job.name} is on the printer.`);
+    }
+    mine.stage = "checking";
+    await readStatus();
+    await readSlots();
+    for (let i = 0; i < 10 && printer.machine_status?.status === RECEIVING; i++) {
+      await wait(1500);
+      await readStatus();
+    }
+    if (flow !== mine) return;
+    const filaments = job.filaments;
+    const plan = match(filaments);
+    const unclear = plan.find(entry => entry.why);
+    const reason = Date.now() / 1e3 - job.received >= JOB_MAX_AGE ? "It was sent more than 10 minutes ago."
+      : job.sn !== creds.sn ? "It was sent for another printer."
+      : starting ? "Another print is starting."
+      : printer.machine_status?.status !== IDLE ? `The printer is not ready: ${label().toLowerCase()}.`
+      : !filaments.length ? "The file does not say which filaments it uses."
+      : !ui.prefs.plate ? "Choose the side of the plate that is on the printer."
+      : unclear?.why ?? (job.held && "It was already waiting for you.");
+    if (reason) {
+      hold(reason);
+      if (!$("sheet").open) openSheet(job, job);
+    } else await start(job.name, filaments, plan.map(entry => entry.tray), job);
+  } catch (error) {
+    if (flow !== mine) return;
+    // Without a link the whole step runs again when the printer is back.
+    if (link !== "online") flow = null;
+    else if (mine.stage === "sending") Object.assign(mine, { stage: "failed", reason: explain(error) });
+    else hold(explain(error));
+  } finally { render(); }
+}
+
+/* The start command. The plugin lets one page end a job, so it leaves once; it is never repeated whatever the answer. */
+async function start(name, filaments, slots, job) {
+  starting = name;
+  render();
+  try {
+    if (job) await post("/ui/job/done", { id: job.id });
+    await call(1020, {
+      filename: name, storage_media: "local",
+      config: {
+        delay_video: ui.prefs.timelapse, printer_check: ui.prefs.level, print_layout: ui.prefs.plate, bedlevel_force: ui.prefs.level,
+        // t, like index, is the number of the G-code T command: it counts from 0.
+        slot_map: slots.map((slot, i) => ({ t: filaments[i].index, canvas_id: slot.canvas_id, tray_id: slot.tray_id })),
+      },
+    }, 20e3);
+    say(`${name} is starting.`);
+    readStatus().catch(() => {});
+  } catch (error) {
+    // Any other error leaves open whether the printer got the command.
+    if (!error.code || error.code > 0 || error.code === -11033) return say(`${name} did not start. ${explain(error)}`, true);
+    await readStatus().catch(() => {});
+    if (link !== "online") say(`No answer to the start of ${name}, and the printer is out of reach. Look at the printer before starting again.`, true);
+    else if (busy() && printer.print_status?.filename === name) say(`The printer did not confirm, but it is printing ${name}.`);
+    else say(`No answer to the start of ${name}. The printer reports "${label()}". Look at it before starting again from Files.`, true);
+  } finally {
+    starting = "";
+    render();
+  }
+}
+
+function openSheet(file, job) {
+  const filaments = file.filaments ?? [];
+  sheet = { name: file.name, plate: file.plate, filaments, job, picks: match(filaments).map(entry => entry.tray) };
+  $("sheet-title").textContent = file.name;
+  $("sheet-meta").textContent = facts(file);
+  $("sheet-why").textContent = job && flow?.reason ? `Not started yet. ${flow.reason}` : "";
+  $("needs").key = "";
+  render();
+  if (!$("sheet").open) $("sheet").showModal();
+}
+
+/* ---------- drawing ---------- */
+
+function duration(seconds) {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")} min`;
+}
+
+function facts(file) {
+  const grams = file.grams ?? (file.filaments ?? []).reduce((sum, filament) => sum + (filament.grams ?? 0), 0);
+  return [file.seconds && duration(file.seconds), file.layers && `${file.layers} layers`, grams && `${Math.round(grams)} g`].filter(Boolean).join(", ");
+}
+
+function clock(ms) {
+  const far = Math.abs(ms - Date.now()) > 20 * 3600e3;
+  return new Date(ms).toLocaleString([], far ? { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" } : { hour: "numeric", minute: "2-digit" });
+}
+
+function label() {
+  const { status, sub_status } = printer.machine_status ?? {};
+  return (status === PRINTING && STEP[sub_status]) || STATUS[status] || "Unknown state";
+}
+
+function busy() {
+  const { status, sub_status } = printer.machine_status ?? {};
+  return status === PRINTING && sub_status !== 2077 && sub_status !== 2504;
+}
+
+function spool(tray, text) {
+  const el = h("span", { className: `spool${tray.empty ? " empty" : ""}${tray.active ? " active" : ""}` }, String(text));
+  if (!tray.empty) el.style.setProperty("--c", tray.color ? `#${tray.color}` : "transparent");
+  return el;
+}
+
+function dot(color) {
+  const el = h("span", { className: "dot" });
+  if (hex(color)) el.style.setProperty("--c", `#${hex(color)}`);
+  return el;
+}
+
+/* Rebuilds a list only when its data changed, so focus and presses survive status updates. */
+function fill(el, data, build) {
+  const key = JSON.stringify(data);
+  if (el.key === key) return;
+  el.key = key;
+  el.replaceChildren(...build());
+}
+
+function set(input, value) {
+  if (input === document.activeElement && input.type === "number" || input.closest("[aria-busy=true]")) return;
+  if (input.type === "checkbox") input.checked = value; else if (input.value !== String(value)) input.value = value;
+}
+
+function render() {
+  pace();
+  if (!ui) return;
+  const online = link === "online", printing = busy(), paused = printing && [2502, 2505].includes(printer.machine_status.sub_status);
+  const ready = online && !printing && [IDLE, PRINTING].includes(printer.machine_status?.status);
+  const problems = Object.keys(printer.exception?.exception_code ?? {});
+
+  $("gate").hidden = link !== "signedout";
+  document.querySelector("main").hidden = link === "signedout";
+  for (const id of ["signout", "light-box", "camera-box"]) $(id).hidden = link === "signedout";
+  $("name").textContent = ui.printers.find(item => item.sn === ui.sn)?.name || "Centauri Carbon 2";
+  $("name").hidden = ui.printers.length > 1;
+  $("printers").hidden = ui.printers.length < 2 || link === "signedout";
+  fill($("printers"), ui.printers, () => ui.printers.map(item => h("option", { value: item.sn }, item.name)));
+  $("printers").value = ui.sn;
+  $("signout").title = ui.account.name ?? "";
+  $("state").textContent = { online: label(), connecting: "Connecting", offline: "Offline", signedout: "Signed out" }[link] ?? "Not connected";
+  $("state").dataset.tone = online ? (problems.length ? "bad" : "good") : link === "connecting" ? "" : "bad";
+
+  const banner = ui.silent ? ["The plugin stopped answering. Keep Orca open: this page reconnects by itself."]
+    : link === "offline" ? ["The printer is offline. Turn it on and check that it is connected to the internet. This page looks again every 15 seconds."]
+    : link === "taken" ? ["Another app is using the printer with your Elegoo account, for example ElegooSlicer or the phone app. Only one can be connected at a time.", "Use here"]
+    : link === "replaced" ? ["The printer is now controlled from another window of this page.", "Use here"]
+    : link === "error" ? [`Not connected to the printer. ${linkError}`, "Try again"]
+    : online && problems.length ? [problems.map(code => ERRORS[code] ?? `The printer reports problem ${code}. Its screen says what to do.`).join(" ")]
+    : null;
+  $("banner").hidden = !banner;
+  $("banner").dataset.tone = link === "replaced" ? "" : "bad";
+  if (banner) {
+    const [text, button] = $("banner").children;
+    if (text.textContent !== banner[0]) text.textContent = banner[0];
+    button.hidden = !banner[1];
+    button.textContent = banner[1] ?? "";
+  }
+
+  set($("camera-on"), ui.prefs.camera);
+  set($("light"), !!printer.led?.status);
+  $("light").disabled = !online;
+  $("camera").hidden = !ui.prefs.camera;
+  const [note, retry] = $("camera-note").children;
+  note.textContent = online ? cameraNote : link === "connecting" ? "Connecting to the printer" : "No picture while the printer is not connected";
+  $("camera-note").hidden = !note.textContent;
+  retry.hidden = !online || !cameraNote || cameraNote.startsWith("Connecting");
+
+  renderJob();
+
+  const list = trays(), active = list.find(tray => tray.active);
+  const status = printer.print_status ?? {}, percent = Math.min(100, Math.floor(printer.machine_status?.progress ?? status.progress ?? 0));
+  // Its progress is then the file's, not the print's.
+  const measured = printing && label() !== "Downloading";
+  const finished = online && printer.machine_status?.status === PRINTING && !printing;
+  $("print").hidden = !!ui.job && !starting && !printing && !finished;
+  $("percent").hidden = !measured;
+  $("percent").replaceChildren(String(percent), h("small", {}, "%"));
+  $("file").textContent = printing || finished ? status.filename || "Print" : !printer.machine_status ? "Waiting for the printer"
+    : starting ? starting : ready ? "Ready to print" : label();
+  $("step").textContent = printing || finished ? label() : starting ? "Sending the start to the printer"
+    : ready ? "Press Upload and Print in Orca, or start a file from the list." : "";
+  $("print-actions").hidden = !printing;
+  $("print-actions").disabled = !online;
+  $("pause").hidden = paused;
+  $("resume").hidden = !paused;
+  $("progress").hidden = !measured;
+  if (active?.color) $("print").style.setProperty("--filament", `#${active.color}`); else $("print").style.removeProperty("--filament");
+  bar($("progress").firstElementChild, percent);
+  const left = status.remaining_time_sec;
+  $("left").textContent = left > 0 ? `${duration(left)} left` : "";
+  $("ends").textContent = left > 0 && !paused ? `Ends ${clock(Date.now() + left * 1e3)}` : "";
+  $("layer").textContent = status.total_layer ? `Layer ${status.current_layer ?? 0} of ${status.total_layer}` : "";
+  if (!printing && $("stop-ask").open) $("stop-ask").close();
+
+  fill($("slots"), [list, ready], () => list.map(tray => h("div", { className: "slot" }, spool(tray, tray.number),
+    h("span", { className: "clip", title: tray.label }, tray.empty ? "Empty" : tray.label),
+    h("button", {
+      disabled: !ready || tray.empty, "aria-label": `${tray.active ? "Unload" : "Load"} slot ${tray.number}`,
+      onclick: event => act(event.currentTarget, `Slot ${tray.number} did not ${tray.active ? "unload" : "load"}.`,
+        tray.active ? 2002 : 2001, { canvas_id: tray.canvas_id, tray_id: tray.tray_id }).then(readSlots).catch(() => {}),
+    }, tray.active ? "Unload" : "Load"))));
+  $("slots-note").textContent = list.length ? "" : printer.canvas_info ? "No CANVAS connected. The printer uses its spool holder." : "Waiting for the printer";
+
+  for (const [id, part] of [["nozzle", printer.extruder], ["bed", printer.heater_bed], ["chamber", printer.ztemperature_sensor]]) {
+    $(id).textContent = part?.temperature == null ? "-" : `${Math.round(part.temperature)} °C`;
+    if (id !== "chamber") set($(`${id}-target`), Math.round(part?.target ?? 0));
+  }
+  $("temps").disabled = $("fans").disabled = $("speeds").disabled = !online;
+  for (const input of $("fans").querySelectorAll("input")) {
+    const speed = Math.round((printer.fans?.[input.dataset.fan]?.speed ?? 0) / 2.55);
+    if (!input.matches(":active")) { set(input, speed); input.nextElementSibling.textContent = `${input.value} %`; }
+  }
+  const mode = String((printer.gcode_move_inf ?? printer.gcode_move)?.speed_mode ?? "");
+  if (!$("speed").matches("[aria-busy=true]")) for (const input of $("speed").querySelectorAll("input")) input.checked = input.value === mode;
+
+  const at = printer.gcode_move_inf ?? printer.gcode_move, homed = (printer.tool_head ?? printer.toolhead)?.homed_axes ?? "";
+  $("position").textContent = at?.x == null ? "" : ["x", "y", "z"].map(axis => `${axis.toUpperCase()} ${Number(at[axis]).toFixed(1)}`).join("  ");
+  $("motion-body").disabled = !ready;
+  $("motion-note").textContent = !ready ? "Available when the printer is ready." : /x.*y.*z/.test(homed) ? "" : "Home an axis before moving it.";
+  $("motion-note").hidden = !$("motion-note").textContent;
+  for (const button of $("motion-body").querySelectorAll("[data-axis]")) button.disabled = !homed.includes(button.dataset.axis);
+
+  for (const button of $("items").querySelectorAll("button")) button.disabled = !ready || !!starting;
+  if (sheet) renderSheet(list, ready);
+}
+
+function bar(el, percent) {
+  el.setAttribute("aria-valuenow", percent);
+  el.firstElementChild.style.width = `${percent}%`;
+}
+
+function renderJob() {
+  const job = ui.job, stage = flow?.stage;
+  $("job").hidden = !job || !!starting;
+  if (!job) return;
+  const uploading = job.phase === "uploading", sending = stage === "sending", percent = Math.round(uploading ? job.progress * 100 : flow?.progress ?? 0);
+  $("job-name").textContent = job.name;
+  $("job-note").textContent = job.phase === "failed" ? `The upload failed. ${job.error ?? ""} Send the file again from Orca.`
+    : uploading ? `Uploading to the Elegoo cloud, ${percent} %`
+    : stage === "failed" ? `Not on the printer yet. ${flow.reason}`
+    : stage === "stored" ? `On the printer, not started. ${flow.reason}`
+    : stage === "checking" ? "On the printer, checking the slots"
+    : sending ? `The printer is downloading the file, ${percent} %`
+    : "Waiting for the printer";
+  $("job-note").className = job.phase === "failed" || stage === "failed" ? "warn" : "soft";
+  $("job-go").hidden = stage !== "stored" && stage !== "failed";
+  $("job-go").textContent = stage === "failed" ? "Try again" : "Review and start";
+  $("job-drop").textContent = uploading || sending || stage === "checking" ? "Cancel" : "Dismiss";
+  const track = $("job").querySelector(".bar");
+  track.hidden = !uploading && !sending;
+  bar(track, percent);
+}
+
+function renderSheet(list, ready) {
+  const { filaments, picks, job } = sheet, loaded = list.filter(tray => !tray.empty);
+  const spoolHolder = !list.length && filaments.length === 1;
+  fill($("needs"), [list, picks], () => !filaments.length ? ["The file does not say which filaments it uses. Start it from the printer's screen."]
+    : spoolHolder ? ["No CANVAS connected. The print uses the filament on the spool holder."]
+    : filaments.map((filament, i) => {
+      const chosen = loaded.find(tray => tray.number === picks[i]?.number);
+      const el = h("div", { className: "need", role: "radiogroup", "aria-label": `Slot for filament ${i + 1}` },
+        h("div", { className: "row" }, dot(filament.color), h("span", {}, [filament.type, filament.grams && `${filament.grams.toFixed(1)} g`].filter(Boolean).join(", ")),
+          h("span", { className: `push ${chosen && sameType(chosen.type, filament.type) ? "soft" : "warn"}` },
+            !chosen ? "Choose a slot" : sameType(chosen.type, filament.type) ? `Slot ${chosen.number}` : `Slot ${chosen.number} holds ${chosen.type}, sliced for ${filament.type}`)),
+        h("div", { className: "picks" }, ...list.map(tray => {
+          const input = h("input", { type: "radio", name: `need${i}`, disabled: tray.empty, checked: tray === chosen, "aria-label": `Slot ${tray.number}, ${tray.empty ? "empty" : tray.label}` });
+          input.onchange = () => {
+            picks[i] = tray;
+            render();
+            $("needs").querySelectorAll(".need")[i].querySelector(":checked").focus();
+          };
+          return h("label", { className: "pick" }, input, spool({ ...tray, active: false }, tray.number), h("span", { className: "clip" }, tray.empty ? "Empty" : tray.label));
+        })));
+      return el;
+    }));
+  $("sliced-for").textContent = [!ui.prefs.plate && "Choose a side.", sheet.plate && `Sliced for ${sheet.plate}`].filter(Boolean).join(" ");
+  for (const input of $("sheet").querySelectorAll("[name=plate]")) input.checked = input.value === ui.prefs.plate;
+  $("level").checked = ui.prefs.level;
+  $("timelapse").checked = ui.prefs.timelapse;
+  if (!ready) $("sheet-why").textContent = link === "online" ? `The printer is not ready: ${label().toLowerCase()}. You can start when it is.` : "The printer is not connected.";
+  else if (/^The printer is not/.test($("sheet-why").textContent)) $("sheet-why").textContent = "";
+  $("sheet-why").hidden = !$("sheet-why").textContent;
+  $("go").disabled = !ready || !!starting || !ui.prefs.plate || !filaments.length || (!spoolHolder && !filaments.every((_, i) => loaded.some(tray => tray.number === picks[i]?.number)))
+    || (!!job && ui.job?.id !== job.id);
+}
+
+/* ---------- files and history ---------- */
+
+const library = { kind: "files", page: 0, items: [], more: false, run: 0 };
+
+async function page(kind, number) {
+  const answer = await fetch(`/ui/${kind}?page=${number}`);
+  if (!answer.ok) throw new Error(`The list could not be read (${answer.status}). Refresh to try again.`);
+  return answer.json();
+}
+
+async function loadItems(next = 1) {
+  const run = ++library.run;
+  if (next === 1) Object.assign(library, { items: [], more: false });
+  $("items-note").textContent = "Loading";
+  let note = "";
+  try {
+    const { items, more } = await page(library.kind, next);
+    if (run !== library.run) return;
+    Object.assign(library, { items: [...library.items, ...items], more, page: next });
+    if (!library.items.length) note = library.kind === "files" ? "No file on the printer yet. Send one from Orca." : "No print yet.";
+  } catch (error) {
+    if (run !== library.run) return;
+    note = error.message;
+  }
+  $("items-note").textContent = note;
+  $("more").hidden = !library.more;
+  $("items").replaceChildren(...library.items.map(item => h("li", {},
+    h("div", {}, h("div", { className: "clip", title: item.name }, item.name),
+      h("div", { className: "soft clip" }, library.kind === "files" ? facts(item)
+        : [item.begin && clock(item.begin * 1e3), item.end > item.begin && duration(item.end - item.begin)].filter(Boolean).join(", "))),
+    h("span", { className: "dots" }, ...(item.filaments ?? []).map(filament => dot(filament.color))),
+    h("button", { "aria-label": `Start ${item.name}`, onclick: event => startItem(event.currentTarget, item) }, "Start"))));
+  render();
+}
+
+async function startItem(button, item) {
+  button.setAttribute("aria-busy", "true");
+  try {
+    let file = library.kind === "files" ? item : null;
+    // A history entry knows neither the filaments nor whether its file still exists.
+    for (let number = 1, more = true; !file && more && number <= 10; number++) {
+      const answer = await page("files", number);
+      file = answer.items.find(other => other.name === item.name);
+      more = answer.more;
+    }
+    if (!file) throw { code: 1021 };
+    await readSlots();
+    openSheet(file);
+  } catch (error) { say(`${item.name} cannot be started. ${explain(error)}`, true); }
+  button.removeAttribute("aria-busy");
+}
+
+/* ---------- controls ---------- */
+
+async function act(el, failure, method, params, patch) {
+  if (el.getAttribute("aria-busy") === "true") return;
+  el.setAttribute("aria-busy", "true");
+  try {
+    await call(method, params);
+    if (patch) merge(printer, patch);
+  } catch (error) { say(`${failure} ${explain(error)}`, true); }
+  el.removeAttribute("aria-busy");
+  render();
+}
+
+async function prefer(change) {
+  const before = ui.prefs;
+  ui.prefs = { ...before, ...change };
+  camera();
+  render();
+  try { await post("/ui/prefs", change); } catch (error) {
+    ui.prefs = before;
+    camera();
+    render();
+    say(`The setting was not saved. ${error.message}`, true);
+  }
+}
+
+$("signin").onclick = () => {
+  window.open(`/signin?theme=${matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"}`, "_blank");
+  $("signin-url").textContent = `${location.origin}/signin`;
+  $("signin-note").hidden = false;
+};
+$("signout").onclick = () => post("/ui/signout").catch(error => say(`Signing out did not finish. ${error.message}`, true));
+$("printers").onchange = event => prefer({ sn: event.target.value });
+$("banner").lastElementChild.onclick = () => {
+  if (link === "replaced") { ui = null; link = "connecting"; listen(); } else connect();
+};
+$("light").onchange = event => act(event.target, "The light did not change.", 1029, { power: +event.target.checked }, { led: { status: +event.target.checked } });
+$("camera-on").onchange = event => prefer({ camera: event.target.checked });
+$("camera-note").lastElementChild.onclick = async () => {
+  ui.prefs.camera = false; camera();
+  ui.prefs.camera = true; camera();
+};
+$("pause").onclick = event => act(event.currentTarget, "The print was not paused.", 1021);
+$("resume").onclick = event => act(event.currentTarget, "The print did not resume.", 1023);
+$("stop").onclick = () => $("stop-ask").showModal();
+$("stop-no").onclick = () => $("stop-ask").close();
+$("stop-yes").onclick = () => { $("stop-ask").close(); act($("stop"), "The print was not stopped.", 1022); };
+
+for (const [id, key, name] of [["nozzle-target", "extruder", "nozzle"], ["bed-target", "heater_bed", "bed"]]) {
+  $(id).onchange = event => {
+    const input = event.target;
+    input.blur();
+    if (!input.value) return render();
+    const target = Math.min(+input.max, Math.max(0, Math.round(+input.value)));
+    input.value = target;
+    act(input, `The ${name} temperature did not change.`, 1028, { [key]: target }, { [key]: { target } });
+  };
+  $(id).onkeydown = event => { if (event.key === "Escape") { event.target.value = Math.round(printer[key]?.target ?? 0); event.target.blur(); } };
+}
+for (const input of $("fans").querySelectorAll("input")) {
+  input.oninput = () => { input.nextElementSibling.textContent = `${input.value} %`; };
+  input.onchange = () => {
+    // The printer takes the three fans together: the two others keep their reported speed.
+    const speeds = Object.fromEntries(["fan", "box_fan", "aux_fan"].map(fan => [fan, printer.fans?.[fan]?.speed ?? 0]));
+    speeds[input.dataset.fan] = Math.round(input.value * 255 / 100);
+    act(input, "The fan did not change.", 1030, speeds, { fans: { [input.dataset.fan]: { speed: speeds[input.dataset.fan] } } });
+  };
+}
+$("speed").onchange = event => {
+  const speed_mode = +event.target.value;
+  act($("speed"), "The print speed did not change.", 1031, { mode: speed_mode }, { [printer.gcode_move_inf ? "gcode_move_inf" : "gcode_move"]: { speed_mode } });
+};
+$("motion-body").onclick = event => {
+  const button = event.target.closest("button");
+  if (button?.dataset.home) act(button, "Homing did not start.", 1026, { homed_axes: button.dataset.home });
+  else if (button) act(button, "The printer did not move.", 1027,
+    { axes: button.dataset.axis, distance: button.dataset.sign * document.querySelector("[name=step]:checked").value });
+};
+
+$("job-drop").onclick = () => post("/ui/job/drop", { id: ui.job.id }).catch(error => say(`Not dismissed. ${error.message}`, true));
+$("job-go").onclick = () => {
+  if (flow.stage === "failed") { flow = null; runJob(); } else readSlots().then(() => ui.job && openSheet(ui.job, ui.job)).catch(error => say(`The slots could not be read. ${explain(error)}`, true));
+};
+for (const input of $("sheet").querySelectorAll("[name=plate]")) input.onchange = () => prefer({ plate: input.value });
+$("level").onchange = event => prefer({ level: event.target.checked });
+$("timelapse").onchange = event => prefer({ timelapse: event.target.checked });
+$("sheet").onclose = () => { sheet = null; };
+$("go").onclick = () => {
+  const { name, filaments, picks, job } = sheet;
+  $("sheet").close();
+  start(name, filaments, trays().length ? picks : [], job);
+};
+
+for (const button of document.querySelectorAll("[data-list]")) button.onclick = () => {
+  for (const other of document.querySelectorAll("[data-list]")) other.setAttribute("aria-pressed", other === button);
+  library.kind = button.dataset.list;
+  loadItems();
+};
+$("reload").onclick = () => loadItems();
+$("more").onclick = () => loadItems(library.page + 1);
+
+document.addEventListener("visibilitychange", () => {
+  camera();
+  pace();
+  if (!document.hidden && link !== "connecting") tick();
+});
+addEventListener("pagehide", () => { events.close(); unlink(); });
+listen();
+</script>
+</body>
+</html>
