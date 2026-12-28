@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import { availableParallelism } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -64,7 +65,7 @@ export function fakePrinter() {
     gcode_move: { x: 128, y: 128, z: 20, speed_mode: 1 }, tool_head: { homed_axes: "xyz" }, exception: { exception_code: {} },
   };
   const canvas = { canvas_list: [{ canvas_id: 0, connected: 1, tray_list: COLORS.map(([type, color], i) => ({ tray_id: i, filament_type: type, filament_name: type === "PLA" ? "PLA Matte" : type, filament_color: color, status: i === 1 ? 2 : 1 })) }] };
-  const printer = { commands, status, canvas, quiet, refuse, online: true, loginError: 0, push: () => {}, sent: method => commands.filter(command => command.method === method) };
+  const printer = { commands, status, canvas, quiet, refuse, online: true, logins: 0, loginError: 0, push: () => {}, sent: method => commands.filter(command => command.method === method) };
   printer.publish = async text => {
     if (!printer.online) return { error: -11033 };
     if (printer.publishError) return { error: printer.publishError };
@@ -143,7 +144,7 @@ export async function view(browser, url, printer, options = {}) {
   const errors = [];
   const context = await browser.newContext({ viewport: { width: 1200, height: 860 }, ...options });
   await context.exposeFunction("fakePublish", printer.publish);
-  await context.exposeFunction("fakeLogin", () => printer.loginError);
+  await context.exposeFunction("fakeLogin", () => { printer.logins++; return printer.loginError; });
   // Fulfilled scripts differ from the pinned ones, so the integrity attribute is checked here, then dropped.
   await context.addInitScript(() => {
     const append = Element.prototype.append;
@@ -447,9 +448,10 @@ const tests = {
       await taken.page.getByRole("button", { name: "Use here" }).click();
       await taken.see("Ready to print");
     }
+    const { logins } = taken.printer;
     await taken.page.evaluate(() => fakeRtm.on.tokenPrivilegeWillExpire());
-    await taken.see("Connecting");
     await taken.see("Ready to print");
+    assert.equal(taken.printer.logins, logins + 1);
     await taken.close();
 
     const first = await open(browser);
@@ -547,12 +549,16 @@ export async function run(tests, after = () => {}) {
   await Promise.all((process.argv[2] ? [process.argv[2]] : ["chromium", "webkit"]).map(async kind => {
     // A dead proxy: a request the routes miss fails instead of reaching the network.
     const browser = await playwright[kind].launch({ proxy: { server: "http://127.0.0.1:9", bypass: "127.0.0.1" } });
-    await Promise.all(Object.entries(tests).map(async ([name, test]) => {
-      try {
-        const t = await test(browser);
-        if (t) { assert.deepEqual(t.errors, []); await t.close(); }
-        console.log(`ok   ${kind}: ${name}`);
-      } catch (error) { failed++; console.log(`FAIL ${kind}: ${name}\n${error.stack.split("\n    at ", 3).join("\n    at ")}`); }
+    const queue = Object.entries(tests);
+    await Promise.all(Array.from({ length: availableParallelism() }, async () => {
+      while (queue.length) {
+        const [name, test] = queue.shift();
+        try {
+          const t = await test(browser);
+          if (t) { assert.deepEqual(t.errors, []); await t.close(); }
+          console.log(`ok   ${kind}: ${name}`);
+        } catch (error) { failed++; console.log(`FAIL ${kind}: ${name}\n${error.stack.split("\n    at ", 3).join("\n    at ")}`); }
+      }
     }));
     await after(browser, kind);
     await browser.close();

@@ -18,6 +18,10 @@ jobs:
           python-version: "3.12"
       - run: python3.12 -m unittest test_plugin
   page:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +32,7 @@ jobs:
         with:
           node-version: 24
       - run: npm install --no-save playwright
-      - run: npx playwright install chromium webkit
+      - run: npx playwright install ${{ matrix.browser }}
       - run: python3.12 build.py
-      - run: node test_page.mjs
-      - run: node test_e2e.mjs
+      - run: node test_page.mjs ${{ matrix.browser }}
+      - run: node test_e2e.mjs ${{ matrix.browser }}
