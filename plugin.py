@@ -5,7 +5,7 @@
 # name = "Elegoo CC2 Device"
 # description = "Controls an Elegoo Centauri Carbon 2 through the Elegoo cloud from the Device tab, and starts prints sent with Upload and Print."
 # author = "Alexays"
-# version = "0.1.0"
+# version = "0.1.1"
 # ///
 """Loopback server behind Orca's Device tab for a cloud-bound Elegoo Centauri Carbon 2."""
 
@@ -37,7 +37,7 @@ PORT = int(os.environ.get("CC2_PORT", 47891))
 API = os.environ.get("CC2_API", "https://matrix.elegoo.com")
 LOGIN = os.environ.get("CC2_LOGIN", "https://account.elegoo.com")
 STORAGE = "https://iot.elegoo.com"
-AGENT = "OrcaSlicer-CC2-Device/0.1.0"
+AGENT = "OrcaSlicer-CC2-Device/0.1.1"
 AGORA_APP_ID = "d035320941e34cd5bc4ec106eff05580"
 
 ACCOUNTS = "/api/v1/account-center-server/account-auth"

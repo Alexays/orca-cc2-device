@@ -362,6 +362,8 @@ let events = null;
 let link = "connecting";  // connecting, online, offline, taken, replaced, signedout, error
 let linkError = "";
 let rtm = null, creds = null, attempt = 0;
+const clients = {};       // by Agora user: the SDK refuses a second client for the same user until the page reloads
+let closed = null;        // settles when the last link is closed
 let connectedTo;          // printer of the link: "" until the plugin has read the list, null when signed out
 let printer = {};         // merged printer status
 let poll = 0;
@@ -488,19 +490,31 @@ function setLink(state, why = "") {
   if (state === "online") runJob();
 }
 
-async function unlink() {
+function onLink(event) {
+  if (event.currentState === "FAILED") lost(`${event.reason} ${event.reasonCode}`);
+  else if (event.currentState === "CONNECTED") readStatus().catch(() => {});
+  else if (event.currentState !== "CONNECTING") setLink("error", "The internet connection dropped.");
+}
+
+const LISTENERS = { message: onMessage, tokenPrivilegeWillExpire: connect, linkState: onLink };
+
+function unlink() {
   attempt++;
   const old = rtm;
   rtm = null;
   for (const id of [...waiting.keys()]) settle(id, { code: "closed" });
   flow?.onDownload?.({ closed: true });
-  if (old) await Promise.race([old.logout().catch(() => {}), wait(2e3)]);
+  if (old) {
+    for (const [name, listener] of Object.entries(LISTENERS)) old.removeEventListener(name, listener);
+    closed = Promise.race([old.logout().catch(() => {}), wait(2e3)]);
+  }
+  return closed;
 }
 
 async function connect() {
   setLink("connecting");
-  const closed = unlink(), mine = attempt;
-  await closed;
+  const ready = unlink(), mine = attempt;
+  await ready;
   if (mine !== attempt) return;
   try {
     const answer = await fetch("/ui/link");
@@ -510,18 +524,13 @@ async function connect() {
     await script(RTM_SDK);
     if (mine !== attempt) return;
     creds = next;
-    const client = rtm = new AgoraRTM.RTM(creds.appId, String(creds.rtmUserId), { logLevel: "none" });
-    client.addEventListener("message", event => client === rtm && onMessage(event));
-    client.addEventListener("tokenPrivilegeWillExpire", () => client === rtm && connect());
+    const client = rtm = clients[creds.rtmUserId] ??= new AgoraRTM.RTM(creds.appId, String(creds.rtmUserId), { logLevel: "none" });
+    client.addEventListener("message", onMessage);
+    client.addEventListener("tokenPrivilegeWillExpire", connect);
     await client.login({ token: creds.rtmToken });
     await client.subscribe(String(creds.userId), { withMessage: true, withPresence: true });
     if (mine !== attempt) return;
-    client.addEventListener("linkState", event => {
-      if (client !== rtm) return;
-      if (event.currentState === "FAILED") lost(`${event.reason} ${event.reasonCode}`);
-      else if (event.currentState === "CONNECTED") readStatus().catch(() => {});
-      else if (event.currentState !== "CONNECTING") setLink("error", "The internet connection dropped.");
-    });
+    client.addEventListener("linkState", onLink);
     await readStatus();
     await readSlots();
   } catch (error) {
@@ -533,7 +542,7 @@ async function connect() {
 
 function lost(reason) {
   unlink();
-  if (/-10027|same.uid/i.test(reason)) setLink("taken");
+  if (/same.uid/i.test(reason)) setLink("taken");
   else setLink("error", reason.trim());
 }
 

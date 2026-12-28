@@ -89,11 +89,18 @@ export function fakePrinter() {
   return printer;
 }
 
+// Like the real SDK, refuses a second client for the same user until the page is loaded again.
 const FAKE_RTM = `window.AgoraRTM = { RTM: class {
-  constructor() { this.on = {}; window.fakeRtm = this; }
+  static users = new Set();
+  constructor(app, user) {
+    if (AgoraRTM.RTM.users.has(user)) throw { code: -10027, message: "The user ID is already in use by another active RTM instance" };
+    AgoraRTM.RTM.users.add(user);
+    this.on = {}; window.fakeRtm = this;
+  }
   addEventListener(name, fn) { this.on[name] = fn; }
+  removeEventListener(name, fn) { if (this.on[name] === fn) delete this.on[name]; }
   async login() { const code = await window.fakeLogin(); if (code) throw { code, message: "login refused" }; }
-  async subscribe() {} async logout() { this.on = {}; }
+  async subscribe() {} async logout() {}
   async publish(channel, text, options) {
     if (!/^7SN[12]$/.test(channel) || options.channelType !== "USER") throw { code: -1, message: "wrong channel" };
     const { error } = await window.fakePublish(text);
@@ -105,8 +112,22 @@ const FAKE_RTC = `window.rtcLog = []; window.AgoraRTC = { setLogLevel() {}, crea
   async leave() { rtcLog.push("leave"); },
   async join() { rtcLog.push("join"); setTimeout(() => on["user-published"]({ uid: 1, videoTrack: { play(el) {
     const c = document.createElement("canvas"); c.width = 1280; c.height = 720; c.style = "width:100%;height:100%;object-fit:contain";
-    const g = c.getContext("2d"); g.fillStyle = "#23282c"; g.fillRect(0, 0, 1280, 720); g.fillStyle = "#394148"; g.fillRect(120, 560, 1040, 60);
-    g.fillStyle = "#d8452e"; g.beginPath(); g.ellipse(640, 470, 130, 90, 0, 0, 7); g.fill(); g.fillStyle = "#59636b"; g.fillRect(560, 120, 160, 210); g.fillRect(625, 330, 30, 45);
+    const g = c.getContext("2d"), top = 300, base = 610;
+    const fill = (stops, x0, y0, x1, y1) => { const f = g.createLinearGradient(x0, y0, x1, y1); stops.forEach((s, i) => f.addColorStop(i / (stops.length - 1), s)); g.fillStyle = f; };
+    const shape = points => { g.beginPath(); points.forEach(([x, y]) => g.lineTo(x, y)); g.fill(); };
+    fill(["#15191c", "#2b3237", "#1b2023"], 0, 0, 0, 720); g.fillRect(0, 0, 1280, 720);
+    fill(["#ffffff22", "#ffffff00"], 0, 0, 0, 420); shape([[180, 0], [1100, 0], [960, 420], [320, 420]]);
+    fill(["#3d464c", "#545f66"], 0, 520, 0, 700); shape([[300, 520], [980, 520], [1180, 700], [100, 700]]);
+    g.fillStyle = "#0006"; g.beginPath(); g.ellipse(660, 616, 190, 26, 0, 0, 7); g.fill();
+    const radius = y => 105 + 48 * Math.sin((y - top) / (base - top) * 2.6 + .35);
+    for (let y = base; y >= top; y -= 3) for (let i = 0; i < 26; i++) {
+      const x = j => 640 + radius(y) * Math.cos(Math.PI * (1 - j / 26)), ribbed = y < base - 88;
+      const light = 34 + 20 * Math.sin(i / 26 * Math.PI) + (ribbed ? 9 * Math.sin((i + (base - y) / 34) * 2.1) : 0);
+      g.fillStyle = "hsl(9 68% " + light + "%)"; g.fillRect(x(i), y, x(i + 1) - x(i) + 1, 3.5);
+    }
+    fill(["#8b979e", "#59646b"], 0, 236, 0, 300); shape([[690, 236], [738, 236], [738, 268], [720, 296], [708, 296], [690, 268]]);
+    fill(["#30373c", "#4a545b", "#30373c"], 620, 0, 808, 0); g.fillRect(624, 70, 180, 170);
+    fill(["#6b767d", "#3a4247"], 0, 110, 0, 134); g.fillRect(0, 110, 1280, 20);
     el.append(c); } } }, "video"), 20); } }; } };`;
 
 async function open(browser, setup = () => {}, options = {}) {
@@ -415,13 +436,20 @@ const tests = {
     assert.equal(offline.printer.sent(1020).length, 1);
     await offline.close();
 
-    const taken = await open(browser, (state, printer) => { printer.loginError = -10027; });
-    await taken.see("Another app is using the printer");
+    const taken = await open(browser, (state, printer) => { printer.loginError = -10010; });
+    await taken.see("Not connected to the printer.");
     taken.printer.loginError = 0;
-    await taken.page.getByRole("button", { name: "Use here" }).click();
+    await taken.page.getByRole("button", { name: "Try again" }).click();
     await taken.see("Ready to print");
-    await taken.page.evaluate(() => fakeRtm.on.linkState({ currentState: "FAILED", reason: "SAME_UID_LOGIN" }));
-    await taken.see("Another app is using the printer");
+    for (let i = 0; i < 2; i++) {
+      await taken.page.evaluate(() => fakeRtm.on.linkState({ currentState: "FAILED", reason: "SAME_UID_LOGIN" }));
+      await taken.see("Another app is using the printer");
+      await taken.page.getByRole("button", { name: "Use here" }).click();
+      await taken.see("Ready to print");
+    }
+    await taken.page.evaluate(() => fakeRtm.on.tokenPrivilegeWillExpire());
+    await taken.see("Connecting");
+    await taken.see("Ready to print");
     await taken.close();
 
     const first = await open(browser);
@@ -500,7 +528,7 @@ async function shots(browser, folder) {
   for (const [scene, [setup, text]] of Object.entries(scenes)) for (const colorScheme of ["light", "dark"]) {
     for (const width of scene === "printing" || scene === "sheet" ? [760, 1200, 1700] : [1200]) {
       jobs.push(async () => {
-        const t = await open(browser, setup, { colorScheme, viewport: { width, height: 900 } });
+        const t = await open(browser, setup, { colorScheme, viewport: { width, height: 900 }, deviceScaleFactor: 2 });
         await t.see(text);
         await t.page.waitForTimeout(700);
         if (scene === "idle") await t.page.getByText("Motion").click();
