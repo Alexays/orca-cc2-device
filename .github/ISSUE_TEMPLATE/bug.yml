@@ -1,0 +1,23 @@
+name: Bug or platform report
+description: Something does not work, or you tried a platform that is not confirmed yet
+body:
+  - type: markdown
+    attributes:
+      value: Remove your account name and the printer's serial number from logs and screenshots.
+  - type: input
+    id: system
+    attributes:
+      label: System
+      placeholder: Windows 11, OrcaSlicer 2.5.5, plugin 0.1.1
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: page
+    attributes:
+      label: What does the Device tab say?

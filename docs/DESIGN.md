@@ -18,6 +18,9 @@ shows its bundled LAN page instead, which connects to `ws://<ip>:9001` and canno
 The Python side does nothing at idle; the page gets its state over one server-sent event stream. The page reads the
 printer status every 15 seconds while it is visible or a print runs, and retries a lost link at the same pace.
 
+The Agora SDK accepts one client per user until the page is loaded again, even after a logout. The page therefore keeps its
+client and signs it in again for every reconnection.
+
 ## HTTP contract (all on 127.0.0.1:47891)
 
 Every request: `Host` must be `127.0.0.1:47891` or `localhost:47891`, else 403. Any request whose `Origin` header is
