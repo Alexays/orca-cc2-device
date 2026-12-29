@@ -760,10 +760,22 @@ class PluginTest(unittest.TestCase):
         with self.assertRaises(ConnectionRefusedError):
             self.request("GET", "/")
 
+    def test_port_freed_by_a_closing_orca(self):
+        self.capability.on_unload()
+        closing = http.server.HTTPServer(("127.0.0.1", self.port), None)
+        timer = threading.Timer(1, closing.server_close)
+        timer.start()
+        self.addCleanup(timer.join)
+        capability = self.load()
+        self.addCleanup(capability.on_unload)
+        capability.on_load()
+        self.assertEqual(self.request("GET", "/api/version")[0], 200)
+
     def test_port_taken(self):
         self.capability.on_unload()
         with http.server.HTTPServer(("127.0.0.1", self.port), None):
             capability = self.load()
+            self.plugin.PORT_WAIT = 0
             with self.assertRaisesRegex(RuntimeError, f"Port {self.port} is already used"):
                 capability.on_load()
             capability.on_unload()

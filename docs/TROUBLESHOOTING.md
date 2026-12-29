@@ -10,6 +10,7 @@
 | *The plugin stopped answering* | Keep Orca open. If it stays, restart Orca. |
 | *Could not load the Agora library* | Something blocks `cdn.jsdelivr.net`: a firewall, an ad blocker on the network, or no internet. |
 | An empty tab or a connection error | Check that the plugin is on, and that the printer preset has host type **Octo/Klipper** and hostname `127.0.0.1:47891`. |
+| *Failed to connect to 127.0.0.1 port 47891* when sending a file | The plugin did not start, often because another OrcaSlicer was still open. Quit every OrcaSlicer window, then open one again. |
 
 ## The file is sent, but nothing prints
 

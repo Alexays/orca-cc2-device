@@ -5,7 +5,7 @@
 # name = "Elegoo CC2 Device"
 # description = "Controls an Elegoo Centauri Carbon 2 through the Elegoo cloud from the Device tab, and starts prints sent with Upload and Print."
 # author = "Alexays"
-# version = "0.1.1"
+# version = "0.1.2"
 # ///
 """Loopback server behind Orca's Device tab for a cloud-bound Elegoo Centauri Carbon 2."""
 
@@ -34,10 +34,12 @@ PAGE = ""
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("CC2_PORT", 47891))
+# Seconds left to a closing OrcaSlicer to free the port: a new one can start before the old one is gone.
+PORT_WAIT = 20
 API = os.environ.get("CC2_API", "https://matrix.elegoo.com")
 LOGIN = os.environ.get("CC2_LOGIN", "https://account.elegoo.com")
 STORAGE = "https://iot.elegoo.com"
-AGENT = "OrcaSlicer-CC2-Device/0.1.1"
+AGENT = "OrcaSlicer-CC2-Device/0.1.2"
 AGORA_APP_ID = "d035320941e34cd5bc4ec106eff05580"
 
 ACCOUNTS = "/api/v1/account-center-server/account-auth"
@@ -932,15 +934,20 @@ class Service:
     """The running server. `serve_forever` would wake up twice a second, so it has its own loop."""
 
     def __init__(self):
-        try:
-            self.server = Server((HOST, PORT), Handler)
-        except OSError as error:
-            if isinstance(error, PermissionError):
+        deadline = time.monotonic() + PORT_WAIT
+        while True:
+            try:
+                self.server = Server((HOST, PORT), Handler)
+                break
+            except PermissionError:
                 raise
-            raise RuntimeError(
-                f"Port {PORT} is already used by another program or another OrcaSlicer window. "
-                "Close it, then load the plugin again."
-            ) from None
+            except OSError:
+                if time.monotonic() >= deadline:
+                    raise RuntimeError(
+                        f"Port {PORT} is already used by another program or another OrcaSlicer window. "
+                        "Close it, then load the plugin again."
+                    ) from None
+            time.sleep(0.25)
         folder = os.environ.get("CC2_DATA")
         if not folder:
             data = next(parent for parent in Path(__file__).parents if parent.name == "orca_plugins").parent
